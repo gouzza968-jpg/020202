@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title id="site-title-tab">Painel VIP</title>
+    <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/1055/1055666.png">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #6366f1; --primary-hover: #4f46e5;
+            --secondary: #10b981; --danger: #ef4444; --warning: #f59e0b;
+            --bg: #0f172a; --card-bg: #1e293b; --card-border: rgba(255, 255, 255, 0.08);
+            --text-main: #f1f5f9; --text-dim: #94a3b8;
+            --gray-btn: #334155;
+        }
+
+        * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        body { background: var(--bg); color: var(--text-main); margin: 0; min-height: 100vh; padding-bottom: 110px; overflow-x: hidden; }
+
+        /* TELA DE LOGIN */
+        #login-screen { position: fixed; inset: 0; background: var(--bg); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .login-box { background: var(--card-bg); width: 100%; max-width: 380px; padding: 40px; border-radius: 32px; border: 1px solid var(--card-border); text-align: center; box-shadow: 0 25px 50px rgba(0,0,0,0.5); }
+        
+        /* CONTEÚDO APP */
+        #main-content { display: none; }
+
+        header { padding: 25px 20px; text-align: center; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(12px); position: sticky; top: 0; z-index: 50; border-bottom: 1px solid var(--card-border); }
+        header h1 { margin: 0; font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px; background: linear-gradient(to right, #fff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        nav { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 92%; max-width: 500px; background: rgba(30, 41, 59, 0.95); backdrop-filter: blur(20px); display: flex; justify-content: space-around; padding: 12px 10px; border-radius: 24px; border: 1px solid var(--card-border); box-shadow: 0 20px 50px rgba(0,0,0,0.5); z-index: 100; }
+        nav button { background: none; border: none; color: var(--text-dim); font-size: 1.1rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; min-width: 60px; }
+        nav button.active { color: var(--primary); }
+        nav button span { font-size: 0.6rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        nav button.active::after { content: ''; position: absolute; top: -12px; width: 4px; height: 4px; background: var(--primary); border-radius: 50%; box-shadow: 0 0 10px var(--primary); }
+
+        .container { padding: 20px; max-width: 600px; margin: auto; display: none; }
+        .container.active { display: block; animation: slideUp 0.4s ease; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 30px; }
+        .stat-card { background: var(--card-bg); padding: 18px 15px; border-radius: 20px; border: 1px solid var(--card-border); position: relative; overflow: hidden; }
+        .stat-card h4 { margin: 0; font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; }
+        .stat-card p { margin: 8px 0 0; font-size: 1.3rem; font-weight: 700; }
+
+        .card { background: var(--card-bg); padding: 16px; border-radius: 20px; margin-bottom: 14px; border: 1px solid var(--card-border); cursor: pointer; }
+        .vencido-card { border-left: 4px solid var(--danger) !important; }
+        
+        input, select { width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--card-border); background: rgba(15, 23, 42, 0.6); color: white; margin-bottom: 12px; outline: none; }
+        .btn-main { width: 100%; padding: 16px; border-radius: 16px; border: none; background: var(--primary); color: white; font-weight: 700; cursor: pointer; }
+        .btn-action { padding: 12px; border-radius: 12px; border: none; font-size: 0.8rem; cursor: pointer; flex: 1; color: white; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); z-index: 200; display: none; align-items: center; justify-content: center; padding: 20px; }
+        .modal-content { background: var(--card-bg); width: 100%; max-width: 450px; padding: 30px; border-radius: 28px; border: 1px solid var(--card-border); }
+
+        .status-pill { font-size: 0.7rem; padding: 4px 10px; border-radius: 12px; font-weight: 700; }
+        .vencido-pill { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+        .vencendo-pill { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+        .ok-pill { background: rgba(16, 185, 129, 0.15); color: var(--secondary); }
+        .nav-badge { position: absolute; top: -2px; right: 0px; background: var(--danger); color: white; font-size: 0.65rem; padding: 2px 6px; border-radius: 10px; border: 2px solid var(--bg); font-weight: bold; }
+        
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--card-border); font-size: 0.8rem; }
+        .finance-up { color: var(--secondary); font-weight: 700; }
+        .finance-down { color: var(--danger); font-weight: 700; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <i class="fa-solid fa-shield-halved" style="font-size: 3rem; color: var(--primary); margin-bottom: 20px;"></i>
+        <h2 style="margin-bottom: 25px;">Painel VIP</h2>
+        <input type="text" id="login-user" placeholder="Usuário" style="text-align: center;">
+        <input type="password" id="login-pass" placeholder="Senha" style="text-align: center;">
+        <button class="btn-main" onclick="handleLogin()">Entrar</button>
+        <p id="error-msg" style="color:var(--danger); margin-top:15px; font-size:0.8rem; display:none;">Credenciais incorretas!</p>
+    </div>
+</div>
+
+<div id="main-content">
+    <header>
+        <h1 id="display-site-name">Painel VIP</h1>
+        <button onclick="logout()" style="position: absolute; right: 20px; top: 25px; background: none; border: none; color: var(--text-dim); cursor: pointer;"><i class="fa-solid fa-power-off"></i></button>
+    </header>
+
+    <div id="modal-edit" class="modal-overlay">
+        <div class="modal-content">
+            <h3 style="margin:0; margin-bottom:20px">Editar Usuário</h3>
+            <input type="hidden" id="edit-id-pop">
+            <input type="text" id="edit-cliente-pop" placeholder="Nome">
+            <input type="tel" id="edit-whatsapp-pop" placeholder="WhatsApp">
+            <div style="display:flex; gap:10px"><input type="text" id="edit-usuario-pop" placeholder="User"><input type="text" id="edit-senha-pop" placeholder="Senha"></div>
+            <div style="display:flex; gap:10px">
+                <select id="edit-servidor-pop" style="flex:2"><option value="Unitv">Unitv</option><option value="IPTV">IPTV</option></select>
+                <input type="number" id="edit-venda-pop" placeholder="Valor" style="flex:1">
+            </div>
+            <input type="date" id="edit-vencimento-pop">
+            <button class="btn-main" onclick="confirmarEdicao()">Salvar</button>
+            <button onclick="fecharModal()" style="background:none; border:none; color:var(--text-dim); width:100%; margin-top:10px;">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="dashboard" class="container active">
+        <div class="stats-grid">
+            <div class="stat-card"><h4>Saldo</h4><p id="saldo-total" style="color:var(--secondary)">R$ 0,00</p></div>
+            <div class="stat-card"><h4>Lucro Est.</h4><p id="lucro-estimado" style="color:var(--warning)">R$ 0,00</p></div>
+            <div class="stat-card" onclick="editarCreditosRapido('Unitv')"><h4>UniTV</h4><p id="cred-unitv-view">0</p></div>
+            <div class="stat-card" onclick="editarCreditosRapido('IPTV')"><h4>IPTV</h4><p id="cred-iptv-view">0</p></div>
+        </div>
+        <div class="section-title"><i class="fa-solid fa-bell"></i> Vencimentos Próximos</div>
+        <div id="alertas"></div>
+    </div>
+
+    <div id="usuarios" class="container">
+        <button class="btn-main" onclick="abrirNovoCadastro()"><i class="fa-solid fa-user-plus"></i> Novo Cliente</button>
+        <div id="form-novo" style="display:none; margin-top:20px" class="card">
+            <input type="text" id="new-cliente" placeholder="Nome">
+            <input type="tel" id="new-whatsapp" placeholder="WhatsApp">
+            <div style="display:flex; gap:10px"><input type="text" id="new-usuario" placeholder="User"><input type="text" id="new-senha" placeholder="Senha"></div>
+            <div style="display:flex; gap:10px">
+                <select id="new-servidor" style="flex:2"><option value="Unitv">Unitv</option><option value="IPTV">IPTV</option></select>
+                <input type="number" id="new-venda" placeholder="Valor" style="flex:1">
+            </div>
+            <input type="date" id="new-vencimento">
+            <button class="btn-main" onclick="salvarNovo()">Salvar</button>
+        </div>
+        <input type="text" id="search-input" placeholder="🔍 Pesquisar..." oninput="renderListaCompleta()" style="margin-top:20px">
+        <div id="lista-total"></div>
+    </div>
+
+    <div id="financeiro" class="container">
+        <div class="card" style="border-bottom: 2px solid var(--primary);">
+            <h4 style="margin:0; color:var(--text-dim)">Saldo em Caixa</h4>
+            <p id="saldo-fin-view" style="font-size:1.8rem; font-weight:800; margin:10px 0; color:var(--secondary)">R$ 0,00</p>
+            <input type="number" id="edit-saldo-input" placeholder="Ajustar Saldo">
+            <button class="btn-main" style="background:var(--gray-btn); padding:10px" onclick="ajustarSaldo()">Redefinir</button>
+        </div>
+        <div class="section-title">Lançamento</div>
+        <div class="card">
+            <input type="text" id="trans-desc" placeholder="Descrição">
+            <input type="number" id="trans-valor" placeholder="Valor">
+            <div style="display:flex; gap:10px">
+                <button class="btn-action" style="background:var(--secondary)" onclick="registrarTransacao('ENTRADA')">Entrada</button>
+                <button class="btn-action" style="background:var(--danger)" onclick="registrarTransacao('SAIDA')">Saída</button>
+            </div>
+        </div>
+        <div id="historico-financeiro" class="card"></div>
+    </div>
+
+    <div id="configuracoes" class="container">
+        <div class="card">
+            <label>NOME DO SITE</label><input type="text" id="cfg-site-name">
+            <label>CHAVE PIX</label><input type="text" id="cfg-pix">
+            <button class="btn-main" onclick="salvarConfigBase()">Salvar</button>
+        </div>
+    </div>
+
+    <nav>
+        <button onclick="showTab('dashboard')" id="nav-dash" class="active"><i class="fa-solid fa-house"></i><span>Início</span><span id="badge-count" class="nav-badge">0</span></button>
+        <button onclick="showTab('usuarios')" id="nav-user"><i class="fa-solid fa-users"></i><span>Clientes</span></button>
+        <button onclick="showTab('financeiro')" id="nav-fin"><i class="fa-solid fa-vault"></i><span>Caixa</span></button>
+        <button onclick="showTab('configuracoes')" id="nav-con"><i class="fa-solid fa-sliders"></i><span>Ajustes</span></button>
+    </nav>
+</div>
+
+<script>
+    // CONFIGURAÇÃO FIREBASE
+    const firebaseConfig = {
+        apiKey: "AIzaSyAeSi28GXIp9mu40qM2E7v2Cll8T-84__E",
+        authDomain: "gestao-8cb62.firebaseapp.com",
+        projectId: "gestao-8cb62",
+        storageBucket: "gestao-8cb62.firebasestorage.app",
+        messagingSenderId: "514364848696",
+        appId: "1:514364848696:web:ecd20e34eeb9b7802984cd"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let userUID = null;
+    let cloudData = { clientes: [], stock: {Unitv:0, IPTV:0}, balance: 0, configs: {name: "Painel VIP", pix: "13561523927"}, history: [] };
+
+    // FUNÇÕES DE LOGIN
+    async function handleLogin() {
+        const u = document.getElementById('login-user').value;
+        const p = document.getElementById('login-pass').value;
+        const err = document.getElementById('error-msg');
+        
+        try {
+            // Usa o email mestre direto
+            await auth.signInWithEmailAndPassword(u, p);
+            err.style.display = 'none';
+        } catch (e) {
+            err.style.display = 'block';
+        }
+    }
+
+    function logout() { auth.signOut(); }
+
+    auth.onAuthStateChanged(user => {
+        if(user) {
+            userUID = user.uid;
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-content').style.display = 'block';
+            startSync();
+        } else {
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('main-content').style.display = 'none';
+        }
+    });
+
+    // SINCRONIZAÇÃO NUVEM
+    function startSync() {
+        db.collection("usuarios").doc(userUID).onSnapshot((doc) => {
+            if(doc.exists) {
+                const cloud = doc.data();
+                cloudData = { ...cloudData, ...cloud };
+                atualizarTudo();
+            } else {
+                db.collection("usuarios").doc(userUID).set(cloudData);
+            }
+        });
+    }
+
+    // LÓGICA DO SITE (ADAPTADA PARA NUVEM)
+    function atualizarTudo() {
+        renderDashboard(); renderListaCompleta(); renderFinanceiro(); renderConfigs(); calcStats();
+    }
+
+    function calcStats() {
+        document.getElementById('saldo-total').innerText = `R$ ${cloudData.balance.toFixed(2)}`;
+        document.getElementById('saldo-fin-view').innerText = `R$ ${cloudData.balance.toFixed(2)}`;
+        document.getElementById('cred-unitv-view').innerText = cloudData.stock.Unitv;
+        document.getElementById('cred-iptv-view').innerText = cloudData.stock.IPTV;
+        
+        let lucro = 0;
+        cloudData.clientes.forEach(c => { if(calcDias(c.date) > 0) lucro += (c.price - 10); });
+        document.getElementById('lucro-estimado').innerText = `R$ ${lucro.toFixed(2)}`;
+        
+        const emAlerta = cloudData.clientes.filter(c => calcDias(c.date) <= 20).length;
+        document.getElementById('badge-count').innerText = emAlerta;
+        document.getElementById('badge-count').style.display = emAlerta > 0 ? 'block' : 'none';
+    }
+
+    function calcDias(data) {
+        return Math.ceil((new Date(data) - new Date().setHours(0,0,0,0)) / 86400000);
+    }
+
+    function renderDashboard() {
+        const al = document.getElementById('alertas'); al.innerHTML = '';
+        const criticos = cloudData.clientes.filter(c => calcDias(c.date) <= 20).sort((a,b) => new Date(a.date) - new Date(b.date));
+        criticos.forEach(c => al.innerHTML += criarCard(c, true));
+    }
+
+    function renderListaCompleta() {
+        const s = document.getElementById('search-input').value.toLowerCase();
+        document.getElementById('lista-total').innerHTML = cloudData.clientes.filter(c => c.name.toLowerCase().includes(s)).map(c => criarCard(c, false)).join('');
+    }
+
+    function criarCard(c, noDash) {
+        const d = calcDias(c.date);
+        const srvIcon = c.srv === 'Unitv' ? 'fa-solid fa-tv' : 'fa-solid fa-display';
+        return `
+            <div class="card ${d <= 0 ? 'vencido-card' : ''}" onclick="toggleDet('${c.id}')">
+                <div style="display:flex; justify-content:space-between; align-items:center">
+                    <div style="display:flex; align-items:center; gap:10px">
+                        <i class="${srvIcon}" style="color:var(--primary)"></i>
+                        <div><b>${c.name}</b><br><small>${c.srv}</small></div>
+                    </div>
+                    <div class="status-pill ${d <= 0 ? 'vencido-pill' : 'ok-pill'}">${d <= 0 ? 'Expirado' : d+' dias'}</div>
+                </div>
+                <div id="det-${c.id}" style="display:none; margin-top:15px; border-top:1px solid var(--card-border); padding-top:10px">
+                    <p style="font-size:0.8rem">User: ${c.user} | Pass: ${c.pass}</p>
+                    <div style="display:flex; gap:8px">
+                        <button class="btn-action" style="background:var(--secondary)" onclick="event.stopPropagation(); renovar('${c.id}')">Renovar</button>
+                        ${noDash ? `<button class="btn-action" style="background:#25d366" onclick="event.stopPropagation(); zap('${c.tel}', '${c.name}', ${d}, ${c.price})">Zap</button>` : ''}
+                        <button class="btn-action" style="background:var(--gray-btn)" onclick="event.stopPropagation(); abrirModalEdicao('${c.id}')">Editar</button>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    async function salvarNovo() {
+        const nc = { id: 'id'+Date.now(), name: document.getElementById('new-cliente').value, tel: document.getElementById('new-whatsapp').value, user: document.getElementById('new-usuario').value, pass: document.getElementById('new-senha').value, srv: document.getElementById('new-servidor').value, price: parseFloat(document.getElementById('new-venda').value) || 35, date: document.getElementById('new-vencimento').value };
+        cloudData.clientes.push(nc);
+        await db.collection("usuarios").doc(userUID).update({ clientes: cloudData.clientes });
+        toggleNovoForm();
+    }
+
+    async function renovar(id) {
+        const i = cloudData.clientes.findIndex(x => x.id === id);
+        const c = cloudData.clientes[i];
+        if(cloudData.stock[c.srv] <= 0) return alert("Sem créditos!");
+        cloudData.stock[c.srv]--;
+        cloudData.balance += c.price;
+        cloudData.history.unshift({ tipo: 'ENTRADA', desc: `Renovação: ${c.name}`, valor: c.price, data: new Date().toLocaleString() });
+        let d = new Date(c.date); d.setDate(d.getDate() + 30);
+        c.date = d.toISOString().split('T')[0];
+        await db.collection("usuarios").doc(userUID).update(cloudData);
+    }
+
+    async function registrarTransacao(tipo) {
+        const d = document.getElementById('trans-desc').value;
+        const v = parseFloat(document.getElementById('trans-valor').value);
+        if(!d || isNaN(v)) return;
+        cloudData.balance = tipo === 'ENTRADA' ? cloudData.balance + v : cloudData.balance - v;
+        cloudData.history.unshift({ tipo, desc: d, valor: v, data: new Date().toLocaleString() });
+        await db.collection("usuarios").doc(userUID).update(cloudData);
+    }
+
+    // UI HELPERS
+    function toggleDet(id) { const d = document.getElementById('det-'+id); d.style.display = d.style.display==='none'?'block':'none'; }
+    function showTab(t) { document.querySelectorAll('.container').forEach(c => c.classList.remove('active')); document.getElementById(t).classList.add('active'); document.querySelectorAll('nav button').forEach(b => b.classList.remove('active')); document.getElementById('nav-'+t.substring(0,4)).classList.add('active'); }
+    function toggleNovoForm() { const f = document.getElementById('form-novo'); f.style.display = f.style.display==='none'?'block':'none'; }
+    function zap(t, n, d, v) { window.open(`https://wa.me/${t.replace(/\D/g,'')}?text=Olá ${n}, seu acesso vence ${d<=0?'hoje':'em '+d+' dias'}. Valor: R$ ${v}. Pix: ${cloudData.configs.pix}`); }
+    function renderFinanceiro() { document.getElementById('historico-financeiro').innerHTML = cloudData.history.slice(0, 10).map(h => `<div class="history-item"><div>${h.desc}</div><div class="${h.tipo==='ENTRADA'?'finance-up':'finance-down'}">R$ ${h.valor.toFixed(2)}</div></div>`).join(''); }
+    function renderConfigs() { document.getElementById('cfg-site-name').value = cloudData.configs.name; document.getElementById('cfg-pix').value = cloudData.configs.pix; document.getElementById('display-site-name').innerText = cloudData.configs.name; }
+    async function salvarConfigBase() { cloudData.configs.name = document.getElementById('cfg-site-name').value; cloudData.configs.pix = document.getElementById('cfg-pix').value; await db.collection("usuarios").doc(userUID).update({ configs: cloudData.configs }); alert("Salvo!"); }
+    async function editarCreditosRapido(srv) { const q = prompt(`Estoque ${srv}:`, cloudData.stock[srv]); if(q!==null) { cloudData.stock[srv] = parseInt(q); await db.collection("usuarios").doc(userUID).update({ stock: cloudData.stock }); } }
+    async function ajustarSaldo() { const v = parseFloat(document.getElementById('edit-saldo-input').value); if(!isNaN(v)) { cloudData.balance = v; await db.collection("usuarios").doc(userUID).update({ balance: v }); } }
+
+</script>
+</body>
+</html>
